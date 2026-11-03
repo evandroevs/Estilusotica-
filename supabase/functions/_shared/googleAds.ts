@@ -7,7 +7,13 @@
  *
  * Secrets necessários (Supabase → Edge Functions → Secrets):
  *   GOOGLE_OAUTH_CLIENT_ID / GOOGLE_OAUTH_CLIENT_SECRET — app OAuth do Google Cloud
- *   GOOGLE_ADS_DEVELOPER_TOKEN                          — API Center da conta MCC
+ *
+ * O developer token foi **aposentado pelo Google em 09/09/2026**: o nível de
+ * acesso agora pertence ao projeto do Google Cloud dono do client OAuth, e o
+ * header é ignorado pelo servidor. Continua sendo enviado se o secret existir
+ * (contas antigas podem depender dele), mas não é mais obrigatório — exigi-lo
+ * deixava a integração travada esperando uma aprovação que não existe mais.
+ * Ref: https://developers.google.com/google-ads/api/docs/api-policy/developer-token
  */
 
 import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
@@ -33,23 +39,14 @@ export function normalizeCustomerId(id: string): string {
   return id.replace(/\D/g, "");
 }
 
-function developerToken(): string {
-  const token = Deno.env.get("GOOGLE_ADS_DEVELOPER_TOKEN");
-  if (!token) {
-    throw new TenantError(
-      "Secret GOOGLE_ADS_DEVELOPER_TOKEN não configurado no Supabase.",
-      500,
-    );
-  }
-  return token;
-}
-
 function adsHeaders(accessToken: string, loginCustomerId?: string | null) {
   const h: Record<string, string> = {
     "Authorization":  `Bearer ${accessToken}`,
-    "developer-token": developerToken(),
     "Content-Type":   "application/json",
   };
+  // Opcional desde o sunset de 09/09/2026 — mandamos só se ainda estiver configurado.
+  const token = Deno.env.get("GOOGLE_ADS_DEVELOPER_TOKEN");
+  if (token) h["developer-token"] = token;
   // Só vai quando a conta é acessada através de uma administradora (MCC).
   if (loginCustomerId) h["login-customer-id"] = normalizeCustomerId(loginCustomerId);
   return h;
