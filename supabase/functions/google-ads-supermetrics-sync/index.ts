@@ -19,14 +19,20 @@
  * (loja, data, conta, campanha) faz upsert.
  *
  * Secrets: SUPERMETRICS_API_KEY, CRON_SECRET.
+ *          SUPERMETRICS_DS_USER (opcional — default evsestrategias@gmail.com).
  */
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { resolveTenant, CORS_HEADERS, jsonResponse } from "../_shared/tenant.ts";
 
-const SUPERMETRICS_URL = "https://api.supermetrics.com/enterprise/v2/query/data/json";
+const SUPERMETRICS_URL = "https://api.supermetrics.com/v2/query/data/json";
 const DS_ID = "AW";                // Google Ads
-const REPORT_TYPE = "Campaign";    // uma linha por campanha por dia
 const JANELA_PADRAO = 14;
+
+/**
+ * Login do Supermetrics dono da conexão. A API exige saber por qual login
+ * buscar — a mesma conta pode estar conectada por mais de um usuário.
+ */
+const DS_USER = Deno.env.get("SUPERMETRICS_DS_USER") ?? "evsestrategias@gmail.com";
 
 /** Ordem exata pedida ao Supermetrics — a resposta vem alinhada a ela. */
 const CAMPOS = [
@@ -61,24 +67,24 @@ async function buscarConta(
   start: string,
   end: string,
 ): Promise<LinhaSM[]> {
-  const payload = {
+  // A v2 não aceita `settings`/`report_type`: o relatório sai dos próprios
+  // campos pedidos. Pedir CampaignID/Campaignname já devolve por campanha.
+  const consulta = {
     ds_id: DS_ID,
     ds_accounts: accountId,
+    ds_user: DS_USER,
+    date_range_type: "custom",
     start_date: start,
     end_date: end,
     fields: CAMPOS.join(","),
-    settings: { report_type: REPORT_TYPE },
     max_rows: 10000,
   };
 
-  // Chave no header, não na query string: URL vai parar em log de servidor.
-  const resp = await fetch(SUPERMETRICS_URL, {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
+  // A chave vai no header, não no `json=`: a URL inteira acaba em log de
+  // servidor, e com ela a chave vazaria junto.
+  const url = `${SUPERMETRICS_URL}?json=${encodeURIComponent(JSON.stringify(consulta))}`;
+  const resp = await fetch(url, {
+    headers: { "Authorization": `Bearer ${apiKey}` },
   });
 
   const corpo = await resp.json().catch(() => ({}));
@@ -87,8 +93,9 @@ async function buscarConta(
     throw new Error(`Supermetrics recusou a conta ${accountId}: ${msg}`);
   }
 
-  // O endpoint /json devolve { data: [[...]] }. A primeira linha pode ser o
-  // cabeçalho — detectamos pelo conteúdo em vez de confiar em no_headers.
+  // Devolve { data: [[cabeçalho], [linha], ...] }. Em vez de assumir que a
+  // primeira linha é cabeçalho, ficamos só com as que começam com uma data —
+  // funciona igual se a API parar de mandar cabeçalho um dia.
   const bruto: unknown[][] = corpo?.data ?? [];
   const linhas = bruto.filter((r) => Array.isArray(r) && r.length >= CAMPOS.length);
   const semCabecalho = linhas.filter((r) => /^\d{4}-\d{2}-\d{2}/.test(String(r[0])));
