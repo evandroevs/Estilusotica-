@@ -9,11 +9,14 @@
 -- o mesmo número. Quando a API oficial entrar, basta remover este agendamento:
 --   select cron.unschedule('google-ads-supermetrics-diario');
 --
--- Pré-requisitos (uma vez, no SQL Editor):
---   select vault.create_secret('<publishable key do projeto>', 'edge_anon_key');
+-- Pré-requisito (uma vez, no SQL Editor):
 --   select vault.create_secret('<segredo aleatório>', 'google_cron_secret');
--- O mesmo valor de google_cron_secret precisa ir para os Secrets das Edge
--- Functions como CRON_SECRET, senão a function recusa a chamada do cron.
+-- O mesmo valor precisa ir para os Secrets das Edge Functions como CRON_SECRET.
+--
+-- A function é deployada com --no-verify-jwt (quem chama é o cron, não um
+-- usuário), então não precisamos guardar a anon key no cofre também: quem
+-- autentica a chamada é o x-cron-secret, e um segredo a menos é um segredo
+-- a menos para gerenciar.
 
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
@@ -30,18 +33,16 @@ select cron.schedule(
   select net.http_post(
     url     := 'https://zkdeczpqvybswawrxaxk.supabase.co/functions/v1/google-ads-supermetrics-sync',
     headers := jsonb_build_object(
-      'Content-Type',   'application/json',
-      'Authorization',  'Bearer ' || s.anon_key,
-      'x-cron-secret',  s.cron_secret
+      'Content-Type',  'application/json',
+      'x-cron-secret', s.cron_secret
     ),
     body    := jsonb_build_object('dias', 14)
   )
   from (
-    select
-      (select decrypted_secret from vault.decrypted_secrets where name = 'edge_anon_key')      as anon_key,
-      (select decrypted_secret from vault.decrypted_secrets where name = 'google_cron_secret') as cron_secret
+    select (select decrypted_secret from vault.decrypted_secrets
+             where name = 'google_cron_secret') as cron_secret
   ) s
-  where s.anon_key is not null and s.cron_secret is not null;
+  where s.cron_secret is not null;
   $$
 );
 
