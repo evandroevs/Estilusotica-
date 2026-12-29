@@ -150,6 +150,16 @@ async function levarRascunhos() {
   if (!session) return 0;
 
   const erro = (r) => { if (r.error) throw r.error; return r; };
+  // O mesmo item pode ter ficado em mais de um navegador ou endereço: vale o mais novo.
+  // Na primeira ida ao banco a linha guarda a hora em que foi editada no navegador.
+  const enviar = async (tabela, linhas) => {
+    if (!linhas.length) return;
+    const ja = erro(await supabase.from(tabela).select("id, updated_at").in("id", linhas.map((l) => l.id))).data ?? [];
+    const noBanco = Object.fromEntries(ja.map((l) => [l.id, Date.parse(l.updated_at)]));
+    const novas = linhas.filter((l) => !(l.id in noBanco) || Date.parse(l.updated_at) > noBanco[l.id]);
+    if (novas.length) erro(await supabase.from(tabela).upsert(novas, { onConflict: "id" }));
+  };
+  const quando = (l) => l.updated_at || l.created_at || new Date().toISOString();
 
   // 1. Empresas de rascunho viram empresas de verdade (guardando de → para)
   const para = JSON.parse(localStorage.getItem("evs:importadas") || "{}");
@@ -175,19 +185,19 @@ async function levarRascunhos() {
   const tarefas = local.tarefas.filter((t) => UUID.test(t.id) && doBanco(t) && (t.titulo || "").trim()).map((t) => ({
     id: t.id, workspace_id: real(t.workspace_id), titulo: t.titulo.trim().slice(0, 300), descricao: t.descricao ?? "",
     status: t.status ?? "fazer", prazo: t.prazo || null, responsavel: t.responsavel ?? "",
-    visivel_cliente: t.visivel_cliente ?? true, ordem: Number(t.ordem) || 0, concluida_em: t.concluida_em ?? null,
+    visivel_cliente: t.visivel_cliente ?? true, ordem: Number(t.ordem) || 0, concluida_em: t.concluida_em ?? null, updated_at: quando(t),
   }));
-  if (tarefas.length) erro(await supabase.from("tarefas").upsert(tarefas, { onConflict: "id" }));
+  await enviar("tarefas", tarefas);
   const reunioes = local.reunioes.filter((r) => UUID.test(r.id) && doBanco(r) && (r.titulo || "").trim() && r.inicio).map((r) => ({
     id: r.id, workspace_id: real(r.workspace_id), titulo: r.titulo.trim().slice(0, 300), inicio: r.inicio,
-    duracao_min: Number(r.duracao_min) || 45, local: r.local ?? "", pauta: r.pauta ?? "", visivel_cliente: r.visivel_cliente ?? true,
+    duracao_min: Number(r.duracao_min) || 45, local: r.local ?? "", pauta: r.pauta ?? "", visivel_cliente: r.visivel_cliente ?? true, updated_at: quando(r),
   }));
-  if (reunioes.length) erro(await supabase.from("reunioes").upsert(reunioes, { onConflict: "id" }));
+  await enviar("reunioes", reunioes);
   const mapas = local.mapas_mentais.filter((m) => UUID.test(m.id) && (!m.workspace_id || doBanco(m))).map((m) => ({
     id: m.id, workspace_id: m.workspace_id ? real(m.workspace_id) : null, titulo: m.titulo || "Sem título", doc: m.doc ?? {},
-    resumo: m.resumo ?? "", favorito: !!m.favorito, visivel_cliente: !!m.visivel_cliente,
+    resumo: m.resumo ?? "", favorito: !!m.favorito, visivel_cliente: !!m.visivel_cliente, updated_at: quando(m),
   }));
-  if (mapas.length) erro(await supabase.from("mapas_mentais").upsert(mapas, { onConflict: "id" }));
+  await enviar("mapas_mentais", mapas);
 
   // 4. Tudo no banco: guarda uma cópia de segurança e limpa os rascunhos
   localStorage.setItem("evs:copia-dos-rascunhos", JSON.stringify({ quando: new Date().toISOString(), ...local }));
