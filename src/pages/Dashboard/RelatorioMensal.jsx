@@ -16,7 +16,7 @@ const NUM = (v) => (v == null || isNaN(v) ? "—" : new Intl.NumberFormat("pt-BR
 const BRL = (v, d = 2) => (v == null || isNaN(v) ? "—" : new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: d }).format(v));
 
 const META_COR = "#60A5FA";   // azul — Meta
-const GOOGLE_COR = "#C8FF00"; // accent — Google
+const GOOGLE_COR = "#5E5CE6"; // accent — Google
 
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
   "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];

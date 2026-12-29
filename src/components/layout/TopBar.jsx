@@ -1,72 +1,55 @@
+import { Link } from "react-router-dom";
+import { ChevronRight, LogOut, Menu as MenuIcon, Moon, Sun } from "lucide-react";
 import { useTheme } from "../../context/ThemeContext";
 import { useAuth } from "../../context/AuthContext";
-import { Sun, Moon, LogOut, Menu } from "lucide-react";
+import { ItemMenu, Menu } from "../plataforma/ui";
 
-export default function TopBar({ title, sidebarWidth = 240, isMobile = false, onMenuClick }) {
+/** Topo fino e translúcido: onde estou (trilha) + tema + conta. */
+export default function TopBar({ trilha = [], sidebarWidth = 256, isMobile = false, onMenuClick }) {
   const { theme, toggleTheme } = useTheme();
   const { user, signOut } = useAuth();
-  const isLight = theme === "light";
+  const claro = theme === "light";
+  const inicial = (user?.email?.[0] ?? "E").toUpperCase();
 
   return (
     <header
-      style={{
-        height: 64,
-        backgroundColor: "var(--chrome-bg)",
-        borderBottom: "1px solid var(--chrome-border)",
-        left: sidebarWidth,
-        transition: "left 0.2s",
-      }}
-      className="fixed top-0 right-0 flex items-center justify-between gap-2 px-4 md:px-6 z-30"
+      style={{ height: 52, left: sidebarWidth, borderBottom: "1px solid var(--chrome-border)", transition: "left 0.2s" }}
+      className="glass fixed top-0 right-0 flex items-center justify-between gap-2 px-4 md:px-8 z-30"
     >
-      <div className="flex items-center gap-2 min-w-0">
+      <div className="flex items-center gap-1.5 min-w-0">
         {isMobile && (
-          <button
-            type="button"
-            onClick={onMenuClick}
-            aria-label="Abrir menu"
-            className="hover-chrome flex items-center justify-center w-9 h-9 -ml-1 rounded-lg text-gray-400 shrink-0"
-          >
-            <Menu size={19} />
-          </button>
+          <button type="button" onClick={onMenuClick} aria-label="Abrir menu" className="b b-icon -ml-1.5"><MenuIcon size={18} /></button>
         )}
-        <h1 className="text-white font-semibold text-sm md:text-base leading-none tracking-tight truncate">
-          {title}
-        </h1>
+        <nav aria-label="Onde estou" className="flex items-center gap-1.5 min-w-0 text-[13.5px]">
+          {trilha.map((t, i) => {
+            const ultimo = i === trilha.length - 1;
+            return (
+              <span key={i} className="flex items-center gap-1.5 min-w-0">
+                {i > 0 && <ChevronRight size={13} className="text-gray-600 shrink-0" />}
+                {t.to && !ultimo
+                  ? <Link to={t.to} className="truncate text-gray-500 hover:text-gray-100">{t.nome}</Link>
+                  : <span className={`truncate ${ultimo ? "font-semibold text-gray-100" : "text-gray-500"}`}>{t.nome}</span>}
+              </span>
+            );
+          })}
+        </nav>
       </div>
 
-      <div className="flex items-center gap-2 md:gap-3 shrink-0">
-        <span className="hidden sm:inline-flex items-center rounded-full bg-accent/10 border border-accent/20 px-3 py-1 text-xs font-semibold text-accent">
-          v2.0 beta
-        </span>
-
-        <button
-          type="button"
-          onClick={toggleTheme}
-          title={isLight ? "Mudar para tema escuro" : "Mudar para tema claro"}
-          aria-label="Alternar tema"
-          className="hover-chrome flex items-center justify-center w-9 h-9 md:w-8 md:h-8 rounded-lg text-gray-500 hover:text-white transition-colors"
-        >
-          {isLight ? <Moon size={15} /> : <Sun size={15} />}
+      <div className="flex items-center gap-1 shrink-0">
+        <button type="button" onClick={toggleTheme} title={claro ? "Tema escuro" : "Tema claro"} aria-label="Alternar tema" className="b b-icon">
+          {claro ? <Moon size={16} /> : <Sun size={16} />}
         </button>
-
-        {user?.email && (
-          <span className="text-[11px] text-gray-500 hidden md:inline max-w-[180px] truncate">
-            {user.email}
-          </span>
-        )}
-
-        {/* Sem sessão (plataforma aberta) não há o que deslogar */}
-        {user && (
-          <button
-            type="button"
-            onClick={signOut}
-            title="Sair"
-            aria-label="Sair da conta"
-            className="hover-chrome flex items-center justify-center w-9 h-9 md:w-8 md:h-8 rounded-lg text-gray-500 hover:text-white transition-colors"
-          >
-            <LogOut size={15} />
+        <Menu alinhar="dir" largura={240} gatilho={
+          <button type="button" aria-label="Conta" className="grid place-items-center rounded-full text-[12.5px] font-semibold on-accent brand-grad ml-1" style={{ width: 28, height: 28 }}>
+            {inicial}
           </button>
-        )}
+        }>
+          <div className="px-2.5 py-2">
+            <p className="t-cap">Conectado como</p>
+            <p className="t-body truncate">{user?.email ?? "Acesso aberto"}</p>
+          </div>
+          {user && (<><div className="hair-t my-1" /><ItemMenu icone={LogOut} onClick={signOut}>Sair</ItemMenu></>)}
+        </Menu>
       </div>
     </header>
   );

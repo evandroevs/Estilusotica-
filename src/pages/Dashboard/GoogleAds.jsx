@@ -175,7 +175,7 @@ export default function GoogleAds() {
               <h3 className="text-sm font-bold text-white">Custo e conversões por dia</h3>
               <div className="flex items-center gap-1">
                 {[
-                  { key: "custo",      label: "Custo",      cor: "#C8FF00" },
+                  { key: "custo",      label: "Custo",      cor: "#5E5CE6" },
                   { key: "conversoes", label: "Conversões", cor: "#4ADE80" },
                 ].map(({ key, label, cor }) => (
                   <button key={key} type="button"
@@ -202,7 +202,7 @@ export default function GoogleAds() {
                   formatter={(v, name) => (name === "Custo" ? BRL(v) : NUM(v))}
                 />
                 <Legend wrapperStyle={{ fontSize: 11 }} formatter={(value) => <span style={{ color: "#A3A3AE" }}>{value}</span>} />
-                {linhas.custo && <Line yAxisId="custo" type="monotone" dataKey="custo" name="Custo" stroke="#C8FF00" strokeWidth={2} dot={false} />}
+                {linhas.custo && <Line yAxisId="custo" type="monotone" dataKey="custo" name="Custo" stroke="#5E5CE6" strokeWidth={2} dot={false} />}
                 {linhas.conversoes && <Line yAxisId="conv" type="monotone" dataKey="conversoes" name="Conversões" stroke="#4ADE80" strokeWidth={2} dot={false} />}
               </LineChart>
             </ResponsiveContainer>

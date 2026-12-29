@@ -1,0 +1,184 @@
+/**
+ * Página do editor de mapa mental: carrega o mapa, guarda o histórico de
+ * desfazer/refazer, salva sozinha e mostra a barra do topo (título, empresa,
+ * favorito, visibilidade para o cliente).
+ */
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ChevronDown, ChevronLeft, ClipboardList, Eye, EyeOff, Loader2, Menu as MenuIcon, MoreHorizontal, Star, Trash2 } from "lucide-react";
+import { useEmpresas, useMapa, useRemoverMapa, useSalvarMapa } from "../../hooks/usePlataforma";
+import { useToast } from "../../context/ToastContext";
+import { normalizar, paraLista, resumir } from "../../lib/mapa/modelo.js";
+import { ItemMenu, Menu, NomeEmpresa, Vazio } from "../../components/plataforma/ui";
+import Quadro from "./Quadro";
+
+const HISTORICO_MAX = 200;
+
+function Carregado({ mapa, onMenu }) {
+  const navigate = useNavigate();
+  const { empresas, porId } = useEmpresas();
+  const salvar = useSalvarMapa();
+  const remover = useRemoverMapa();
+  const { addToast } = useToast();
+
+  const [doc, setDoc] = useState(() => normalizar(mapa.doc));
+  const [meta, setMeta] = useState({ titulo: mapa.titulo ?? "", workspace_id: mapa.workspace_id ?? null, favorito: !!mapa.favorito, visivel_cliente: !!mapa.visivel_cliente });
+  const [estado, setEstado] = useState("salvo"); // salvo | pendente | salvando | erro
+  const [pilhas, setPilhas] = useState({ desfazer: 0, refazer: 0 }); // tamanhos do histórico, para habilitar os botões
+
+  const docRef = useRef(doc), metaRef = useRef(meta), hist = useRef({ passado: [], futuro: [] });
+  const relogio = useRef(null), pendente = useRef(false), apagado = useRef(false), gravarRef = useRef(null);
+  const contar = useCallback(() => setPilhas({ desfazer: hist.current.passado.length, refazer: hist.current.futuro.length }), []);
+
+  const empresa = meta.workspace_id ? porId[meta.workspace_id] : null;
+  const leitura = empresa?.papel === "cliente";
+
+  const gravar = useCallback(async () => {
+    clearTimeout(relogio.current);
+    if (!pendente.current || apagado.current) return;
+    pendente.current = false;
+    setEstado("salvando");
+    try {
+      await salvar.mutateAsync({ id: mapa.id, ...metaRef.current, titulo: metaRef.current.titulo.trim() || "Sem título", doc: docRef.current, resumo: resumir(docRef.current) });
+      setEstado(pendente.current ? "pendente" : "salvo");
+    } catch {
+      pendente.current = true;
+      setEstado("erro");
+      relogio.current = setTimeout(() => gravarRef.current?.(), 5000);
+    }
+  }, [mapa.id, salvar]);
+  useLayoutEffect(() => { gravarRef.current = gravar; }, [gravar]);
+
+  const marcar = useCallback(() => {
+    pendente.current = true;
+    setEstado((e) => (e === "salvando" ? e : "pendente"));
+    clearTimeout(relogio.current);
+    relogio.current = setTimeout(() => gravarRef.current?.(), 800);
+  }, []);
+
+  // Ao sair da página (ou fechar a aba), grava o que estiver pendente.
+  useEffect(() => {
+    const aoSair = () => { gravarRef.current?.(); };
+    window.addEventListener("beforeunload", aoSair);
+    return () => { window.removeEventListener("beforeunload", aoSair); gravarRef.current?.(); };
+  }, []);
+
+  const aplicar = useCallback((novo, op = {}) => {
+    const h = hist.current;
+    if (!op.fundir) {
+      h.passado.push(docRef.current);
+      if (h.passado.length > HISTORICO_MAX) h.passado.shift();
+    }
+    h.futuro = [];
+    docRef.current = novo;
+    setDoc(novo);
+    marcar();
+    contar();
+  }, [marcar, contar]);
+
+  const descartarUltimo = useCallback(() => {
+    const ant = hist.current.passado.pop();
+    if (ant) { docRef.current = ant; setDoc(ant); marcar(); contar(); }
+    return docRef.current;
+  }, [marcar, contar]);
+
+  const desfazer = useCallback(() => {
+    const h = hist.current, ant = h.passado.pop();
+    if (!ant) return;
+    h.futuro.push(docRef.current);
+    docRef.current = ant; setDoc(ant); marcar(); contar();
+  }, [marcar, contar]);
+  const refazer = useCallback(() => {
+    const h = hist.current, prox = h.futuro.pop();
+    if (!prox) return;
+    h.passado.push(docRef.current);
+    docRef.current = prox; setDoc(prox); marcar(); contar();
+  }, [marcar, contar]);
+
+  const mudarMeta = (patch) => { metaRef.current = { ...metaRef.current, ...patch }; setMeta(metaRef.current); marcar(); };
+
+  function apagar() {
+    if (!window.confirm(`Apagar o mapa "${meta.titulo || "Sem título"}"? Isso não pode ser desfeito.`)) return;
+    apagado.current = true;
+    clearTimeout(relogio.current);
+    remover.mutate(mapa.id);
+    navigate("/mapas");
+  }
+  function copiarTudo() {
+    const texto = docRef.current.raizes.map((r) => paraLista(docRef.current, r)).join("\n\n");
+    navigator.clipboard?.writeText(texto).then(() => addToast("Mapa copiado como lista."), () => addToast("Não deu para copiar.", "error"));
+  }
+
+  const rotuloEstado = { salvo: "Salvo", pendente: "Salvando…", salvando: "Salvando…", erro: "Sem conexão, tentando salvar de novo" }[estado];
+
+  return (
+    <div className="flex flex-col h-full min-h-0">
+      <header className="glass relative z-20 flex items-center gap-1.5 shrink-0 pl-2 pr-3 md:pl-3 md:pr-4" style={{ height: 52, borderBottom: "1px solid var(--chrome-border)" }}>
+        {onMenu && <button type="button" className="b b-icon" onClick={onMenu} aria-label="Abrir menu"><MenuIcon size={18} /></button>}
+        <Link to="/mapas" className="b b-quiet b-sm" style={{ paddingLeft: 4 }}><ChevronLeft size={16} />Mapas</Link>
+        <span className="h-5 w-px mx-1" style={{ background: "var(--hairline)" }} />
+        <input value={meta.titulo} onChange={(e) => mudarMeta({ titulo: e.target.value })} readOnly={leitura} aria-label="Título do mapa" placeholder="Sem título" spellCheck={false}
+          onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur(); }}
+          className="min-w-0 rounded-lg px-2 h-8 text-[15px] font-semibold tracking-tight outline-none transition-colors hover:bg-[var(--fill)] focus:bg-[var(--fill)]"
+          style={{ width: `${Math.min(46, Math.max(9, meta.titulo.length + 2))}ch`, background: "transparent", border: "none", color: "rgb(var(--c-gray-100))" }} />
+        {!leitura && (
+          <button type="button" className="b b-icon" onClick={() => mudarMeta({ favorito: !meta.favorito })} aria-pressed={meta.favorito} aria-label="Favorito" title={meta.favorito ? "Tirar dos favoritos" : "Marcar como favorito"}>
+            <Star size={16} fill={meta.favorito ? "#F5B400" : "none"} color={meta.favorito ? "#F5B400" : "currentColor"} />
+          </button>
+        )}
+
+        <span className="ml-auto t-cap hidden sm:inline-flex items-center gap-1.5 mr-1" role="status" style={estado === "erro" ? { color: "#D70015" } : undefined}>
+          {(estado === "salvando" || estado === "pendente") && <Loader2 size={12} className="animate-spin" />}{rotuloEstado}
+        </span>
+
+        {!leitura && (
+          <Menu alinhar="dir" largura={250} gatilho={
+            <button type="button" className="b b-soft b-sm" aria-haspopup="menu">
+              {empresa ? <NomeEmpresa empresa={empresa} /> : "Sem empresa"}<ChevronDown size={13} className="opacity-60" />
+            </button>
+          }>
+            <p className="t-cap px-2.5 pt-1.5 pb-1">Este mapa é de</p>
+            <ItemMenu onClick={() => mudarMeta({ workspace_id: null, visivel_cliente: false })} marcado={!meta.workspace_id}>Sem empresa (só a agência)</ItemMenu>
+            {empresas.filter((e) => e.papel !== "cliente").map((e) => (
+              <ItemMenu key={e.id} onClick={() => mudarMeta({ workspace_id: e.id })} marcado={meta.workspace_id === e.id}><NomeEmpresa empresa={e} /></ItemMenu>
+            ))}
+          </Menu>
+        )}
+        {!leitura && (
+          <Menu alinhar="dir" largura={270} gatilho={<button type="button" className="b b-icon" aria-label="Mais opções"><MoreHorizontal size={18} /></button>}>
+            <ItemMenu icone={ClipboardList} onClick={copiarTudo}>Copiar o mapa como lista</ItemMenu>
+            {meta.workspace_id && (
+              <ItemMenu icone={meta.visivel_cliente ? EyeOff : Eye} onClick={() => mudarMeta({ visivel_cliente: !meta.visivel_cliente })}>
+                {meta.visivel_cliente ? "Esconder do cliente" : "Mostrar para o cliente"}
+              </ItemMenu>
+            )}
+            <div className="hair-t my-1" />
+            <ItemMenu icone={Trash2} perigo onClick={apagar}>Apagar o mapa</ItemMenu>
+          </Menu>
+        )}
+      </header>
+
+      <div className="flex-1 min-h-0">
+        <Quadro doc={doc} aplicar={aplicar} descartarUltimo={descartarUltimo} desfazer={desfazer} refazer={refazer}
+          podeDesfazer={pilhas.desfazer > 0} podeRefazer={pilhas.refazer > 0} mapaId={mapa.id} leitura={leitura} />
+      </div>
+    </div>
+  );
+}
+
+export default function EditorMapa({ onMenu }) {
+  const { id } = useParams();
+  const { data: mapa, isLoading, isError } = useMapa(id);
+
+  if (isLoading) return <div className="h-full grid place-items-center"><Loader2 size={22} className="text-gray-600 animate-spin" /></div>;
+  if (isError || !mapa) {
+    return (
+      <div className="h-full grid place-items-center">
+        <Vazio titulo="Mapa não encontrado" texto="Ele pode ter sido apagado ou você não tem acesso a ele.">
+          <Link to="/mapas" className="b b-primary">Voltar para os mapas</Link>
+        </Vazio>
+      </div>
+    );
+  }
+  return <Carregado key={mapa.id} mapa={mapa} onMenu={onMenu} />;
+}

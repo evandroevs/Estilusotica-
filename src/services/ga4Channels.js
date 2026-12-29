@@ -78,7 +78,7 @@ export function aggregateChannels(rows) {
 }
 
 export const GRUPO_COR = {
-  "Pago":           { bg: "rgba(200,255,0,0.14)",  text: "#C8FF00" },
+  "Pago":           { bg: "rgba(94,92,230,0.14)",  text: "#5E5CE6" },
   "Orgânico":       { bg: "rgba(74,222,128,0.16)", text: "#4ADE80" },
   "Direto":         { bg: "rgba(96,165,250,0.16)", text: "#60A5FA" },
   "Email":          { bg: "rgba(56,189,248,0.16)", text: "#38BDF8" },

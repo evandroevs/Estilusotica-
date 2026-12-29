@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  Plug, Loader2, CheckCircle2, AlertTriangle, RefreshCw, Unplug, Facebook,
+  Plug, Loader2, CheckCircle2, AlertTriangle, RefreshCw, Unplug, Facebook, Instagram,
 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useMetaConnection, startMetaOAuth } from "../../hooks/useMetaConnection";
@@ -73,7 +73,7 @@ export default function Conexoes() {
       if (data?.error) throw new Error(data.error);
       await qc.invalidateQueries({ queryKey: ["meta-connection"] });
       toast?.success?.("Conta conectada! Sincronizando seus dados…");
-      navigate("/");
+      navigate("/painel");
     } catch (err) {
       setError(err?.message ?? String(err));
     } finally {
@@ -219,6 +219,22 @@ export default function Conexoes() {
       </Card>
 
       <GoogleAdsCard />
+
+      {/* Instagram orgânico: ainda sem conexão. Fica aqui para a empresa saber que está no caminho. */}
+      <Card>
+        <div className="flex items-start gap-4">
+          <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-[#E1306C]/10 border border-[#E1306C]/25 shrink-0">
+            <Instagram size={18} className="text-[#E1306C]" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h2 className="text-white font-semibold text-sm">Instagram</h2>
+            <p className="text-xs text-gray-400 mt-1">
+              Seguidores, alcance e desempenho dos posts do perfil. Em preparação: usa o mesmo login do Facebook,
+              mas depende de liberar a permissão de Instagram no app da Meta.
+            </p>
+          </div>
+        </div>
+      </Card>
 
       <TrackeamentoCard />
     </div>

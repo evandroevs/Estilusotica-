@@ -1,13 +1,14 @@
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
 
-const ThemeContext = createContext({ theme: "dark", toggleTheme: () => {} });
+const ThemeContext = createContext({ theme: "light", toggleTheme: () => {} });
 
-const STORAGE_KEY = "theme";
+// "theme-v2": o padrão passou a ser o claro; a chave antiga guardava "dark" para todo mundo.
+const STORAGE_KEY = "theme-v2";
 
 function getInitialTheme() {
-  if (typeof window === "undefined") return "dark";
+  if (typeof window === "undefined") return "light";
   const saved = localStorage.getItem(STORAGE_KEY);
-  return saved === "light" ? "light" : "dark"; // default: dark (grafite)
+  return saved === "dark" ? "dark" : "light"; // padrão: claro
 }
 
 /** Aplica/remove a classe no <html> que dirige as CSS variables de cor. */

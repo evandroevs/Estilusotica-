@@ -7,7 +7,7 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Escala grafite neutra (estilo fintech/Stakent): sem viés azul.
+        // Escala neutra dirigida por tema.
         // Agora dirigida por CSS variables (canais RGB) para permitir troca de
         // tema em runtime (dark ↔ claro estilo Claude). Os valores por tema ficam
         // em src/index.css (:root = dark, html.theme-light = claro).
@@ -44,7 +44,7 @@ export default {
         },
       },
       fontFamily: {
-        sans: ["Inter", "ui-sans-serif", "system-ui", "sans-serif"],
+        sans: ["-apple-system", "BlinkMacSystemFont", "SF Pro Text", "Inter", "Segoe UI", "Helvetica Neue", "Arial", "sans-serif"],
       },
       keyframes: {
         slideInRight: {

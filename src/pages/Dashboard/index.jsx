@@ -107,21 +107,17 @@ function DeltaBadge({ value, invertColor = false }) {
   );
 }
 
-function KpiCard({ title, value, prevValue, fmt, icon: Icon, color, invertColor = false }) {
+// Cartão de número: rótulo, valor grande e variação. Sem ícone, para a leitura
+// ficar no número (os props `icon` e `color` continuam aceitos e são ignorados).
+function KpiCard({ title, value, prevValue, fmt, invertColor = false }) {
   const d = delta(value, prevValue);
   return (
-    <div className="bg-gray-900 rounded-xl border border-gray-800 p-3 md:p-4 flex flex-col gap-2 min-w-0">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] md:text-xs font-medium text-gray-500 leading-tight">{title}</span>
-        <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
-          style={{ backgroundColor: color + "22" }}>
-          <Icon size={13} style={{ color }} />
-        </div>
-      </div>
-      <p className="text-lg md:text-xl font-bold text-white leading-none tabular-nums truncate">{fmt(value)}</p>
+    <div className="bg-gray-900 rounded-2xl px-4 py-4 md:px-5 flex flex-col gap-2 min-w-0" style={{ boxShadow: "var(--shadow-surface)" }}>
+      <span className="text-[12.5px] font-medium text-gray-500 leading-tight">{title}</span>
+      <p className="text-[21px] md:text-[25px] font-semibold text-white leading-none tabular-nums truncate" style={{ letterSpacing: "-0.025em" }}>{fmt(value)}</p>
       <div className="flex items-center gap-1.5 flex-wrap">
         <DeltaBadge value={d} invertColor={invertColor} />
-        <span className="text-[11px] md:text-xs text-gray-600">vs período anterior</span>
+        <span className="text-[11.5px] text-gray-600">vs período anterior</span>
       </div>
     </div>
   );
@@ -129,7 +125,7 @@ function KpiCard({ title, value, prevValue, fmt, icon: Icon, color, invertColor 
 
 function SkeletonCard() {
   return (
-    <div className="bg-gray-900 rounded-xl border border-gray-800 p-4 space-y-2.5 animate-pulse">
+    <div className="bg-gray-900 rounded-2xl p-4 md:px-5 space-y-2.5 animate-pulse" style={{ boxShadow: "var(--shadow-surface)" }}>
       <div className="h-3 w-24 rounded bg-gray-700" />
       <div className="h-6 w-32 rounded bg-gray-700" />
       <div className="h-3 w-16 rounded bg-gray-700" />
@@ -277,7 +273,7 @@ function FunnelAquisicao({ m }) {
             <div key={step.label} className="w-full flex flex-col items-center">
               <div
                 className="rounded-xl border border-gray-700 px-3 md:px-4 py-2 flex items-center justify-between gap-2 md:gap-3 max-w-full"
-                style={{ width: widths[i], minWidth: 200, backgroundColor: `rgba(200,255,0,${opacity})` }}
+                style={{ width: widths[i], minWidth: 200, backgroundColor: `rgba(94,92,230,${opacity})` }}
               >
                 <span className="text-[11px] md:text-xs text-gray-400 leading-tight truncate">{step.label}</span>
                 <span className="text-right shrink-0">
@@ -850,7 +846,7 @@ export default function Dashboard() {
       ) : dashFormat === "local" ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 md:gap-4">
           <KpiCard title="Investimento"       value={m?.spend}            prevValue={mPrev?.spend}            fmt={BRL} icon={DollarSign}    color="#60A5FA" />
-          <KpiCard title="Mensagens"          value={m?.messages}         prevValue={mPrev?.messages}         fmt={NUM} icon={MessageCircle} color="#C8FF00" />
+          <KpiCard title="Mensagens"          value={m?.messages}         prevValue={mPrev?.messages}         fmt={NUM} icon={MessageCircle} color="#5E5CE6" />
           <KpiCard title="Custo por Mensagem" value={m?.custoPorMensagem} prevValue={mPrev?.custoPorMensagem} fmt={BRL} icon={MessageCircle} color="#F87171" invertColor />
           <KpiCard title="Alcance"            value={m?.reach}            prevValue={mPrev?.reach}            fmt={NUM} icon={Users}         color="#38BDF8" />
           <KpiCard title="Compras"            value={m?.purchases}        prevValue={mPrev?.purchases}        fmt={NUM} icon={ShoppingCart}  color="#A78BFA" />
@@ -860,7 +856,7 @@ export default function Dashboard() {
         <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 md:gap-4">
           <KpiCard title="Investimento"   value={m?.spend}     prevValue={mPrev?.spend}     fmt={BRL}  icon={DollarSign}   color="#60A5FA" />
           <KpiCard title="Receita"        value={m?.revenue}   prevValue={mPrev?.revenue}   fmt={BRL}  icon={TrendingUp}   color="#4ADE80" />
-          <KpiCard title="ROAS"           value={m?.roas}      prevValue={mPrev?.roas}      fmt={ROAS} icon={BarChart2}    color="#C8FF00" />
+          <KpiCard title="ROAS"           value={m?.roas}      prevValue={mPrev?.roas}      fmt={ROAS} icon={BarChart2}    color="#5E5CE6" />
           <KpiCard title="CPA"            value={m?.cpa}       prevValue={mPrev?.cpa}       fmt={BRL}  icon={MousePointer} color="#F87171" invertColor />
           <KpiCard title="Compras"        value={m?.purchases} prevValue={mPrev?.purchases} fmt={NUM}  icon={ShoppingCart} color="#A78BFA" />
           <KpiCard title="CPM"            value={m?.cpm}       prevValue={mPrev?.cpm}       fmt={BRL}  icon={Users}        color="#FB923C" invertColor />
@@ -874,7 +870,7 @@ export default function Dashboard() {
         </div>
       ) : dashFormat === "local" ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3 md:gap-4">
-          <KpiCard title="ROAS"       value={m?.roas}       prevValue={mPrev?.roas}       fmt={ROAS}          icon={BarChart2}    color="#C8FF00" />
+          <KpiCard title="ROAS"       value={m?.roas}       prevValue={mPrev?.roas}       fmt={ROAS}          icon={BarChart2}    color="#5E5CE6" />
           <KpiCard title="CPA"        value={m?.cpa}        prevValue={mPrev?.cpa}        fmt={BRL}           icon={MousePointer} color="#F87171" invertColor />
           <KpiCard title="CPM"        value={m?.cpm}        prevValue={mPrev?.cpm}        fmt={BRL}           icon={Users}        color="#FB923C" invertColor />
           <KpiCard title="CTR"        value={m?.ctr}        prevValue={mPrev?.ctr}        fmt={(v) => PCT(v)} icon={TrendingUp}   color="#4ADE80" />
@@ -901,7 +897,7 @@ export default function Dashboard() {
             title="Fadiga Criativa — ROAS × CPA"
             subtitle="ROAS caindo com CPA subindo = criativos cansando; hora de renovar"
             data={chartData}
-            left={{  key: "roas", label: "ROAS", color: "#C8FF00", fmt: "roas" }}
+            left={{  key: "roas", label: "ROAS", color: "#5E5CE6", fmt: "roas" }}
             right={{ key: "cpa",  label: "CPA",  color: "#F87171", fmt: "brl"  }}
           />
           <TrendChart

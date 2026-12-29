@@ -33,7 +33,7 @@ const DUR = (s) => { if (!s) return "—"; const m = Math.floor(s / 60); return 
 // Páginas de entrada a acompanhar (na ordem em que aparecem na tabela).
 // mode "contains" une todas as variações da URL (ex.: query strings diferentes).
 const LANDING_TARGETS = [
-  { id: "prod_lm", label: "/products/laranja-moro-cafe-verde-e-cromo-30-caps", short: "Laranja Moro", color: "#C8FF00", mode: "base" },
+  { id: "prod_lm", label: "/products/laranja-moro-cafe-verde-e-cromo-30-caps", short: "Laranja Moro", color: "#5E5CE6", mode: "base" },
   { id: "tons",    label: "/pages/tons-clareador-de-pele", short: "Tons", color: "#A855F7", mode: "base" },
   { id: "jejoom",  label: "/pages/jejoom-denavita", short: "Jejoom", color: "#FB923C", mode: "base" },
   { id: "vinagre", label: "/pages/vinagre-maca-gomas", short: "Vinagre", color: "#4ADE80", mode: "base" },
@@ -288,7 +288,7 @@ export default function GA4() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <Kpi icon={Users} label="Usuários" value={NUM(t.totalUsers)} color="#60A5FA" />
               <Kpi icon={TrendingUp} label="Novos usuários" value={NUM(t.newUsers)} color="#4ADE80" />
-              <Kpi icon={MousePointerClick} label="Sessões" value={NUM(t.sessions)} color="#C8FF00" />
+              <Kpi icon={MousePointerClick} label="Sessões" value={NUM(t.sessions)} color="#5E5CE6" />
               <Kpi icon={Zap} label="Sessões engajadas" value={NUM(t.engagedSessions)} color="#A78BFA" />
               <Kpi icon={DollarSign} label="Conversões" value={NUM(t.conversions)} color="#FBBF24" />
               <Kpi icon={DollarSign} label="Receita (compras)" value={BRL(t.purchaseRevenue)} color="#34D399" />

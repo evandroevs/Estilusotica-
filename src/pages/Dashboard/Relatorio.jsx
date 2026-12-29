@@ -85,7 +85,7 @@ function Delta({ value, invert = false, suffix = "%" }) {
   );
 }
 
-function BigKpi({ title, value, colorClass = "text-white", delta, invert, icon: Icon, iconColor = "#C8FF00", caption }) {
+function BigKpi({ title, value, colorClass = "text-white", delta, invert, icon: Icon, iconColor = "#5E5CE6", caption }) {
   return (
     <div className="bg-gray-900 rounded-xl border border-gray-800 p-4 flex flex-col gap-2 min-w-0">
       <div className="flex items-center justify-between gap-2">
@@ -466,7 +466,7 @@ export default function Relatorio() {
               <SegmentCard title="Cold (prospecting)" icon={Snowflake} color="#38bdf8"
                 k={R.S.cold} prev={R.SP.cold} refRoas={ROAS_COLD}
                 sharePct={R.segSpend ? (R.S.cold.spend / R.segSpend) * 100 : null} />
-              <SegmentCard title="Remarketing (engajados)" icon={RefreshCw} color="#C8FF00"
+              <SegmentCard title="Remarketing (engajados)" icon={RefreshCw} color="#5E5CE6"
                 k={R.S.rmkt} prev={R.SP.rmkt} refRoas={ROAS_REF}
                 sharePct={R.segSpend ? (R.S.rmkt.spend / R.segSpend) * 100 : null} />
               <SegmentCard title="Clientes (recompra)" icon={Users} color="#a78bfa"

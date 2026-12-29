@@ -19,7 +19,7 @@ const BRL = (v) => new Intl.NumberFormat("pt-BR", { style: "currency", currency:
 const NUM = (v) => (v || 0).toLocaleString("pt-BR");
 const PCT = (v) => (v == null || isNaN(v) ? "—" : v.toFixed(2).replace(".", ",") + "%");
 
-// Interpolador claro → accent lime (#C8FF00)
+// Interpolador claro → accent lime (#5E5CE6)
 const lerp = (t) => {
   const c0 = [52, 52, 60];      // #34343C (sem dado/quase zero)
   const c1 = [200, 255, 0];     // accent
@@ -120,7 +120,7 @@ export default function MapaVendasEstados({ dados = [], receitaTotalConta = null
                       key={nome}
                       d={path(f)}
                       fill={fill}
-                      stroke={isSel ? "#C8FF00" : isHov ? "#9CA3AF" : "#0B0B0E"}
+                      stroke={isSel ? "#5E5CE6" : isHov ? "#9CA3AF" : "#0B0B0E"}
                       strokeWidth={isSel ? 2 : isHov ? 1.5 : 0.6}
                       style={{ cursor: "pointer", transition: "stroke 0.12s" }}
                       onMouseEnter={() => setHover(nome)}
