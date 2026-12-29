@@ -11,6 +11,8 @@ import { ToastProvider }  from "./context/ToastContext";
 import { ThemeProvider }  from "./context/ThemeContext";
 import { useIsMobile }    from "./hooks/useIsMobile";
 import { useEmpresas }    from "./hooks/usePlataforma";
+import { importarRascunhos } from "./lib/plataforma/empresas";
+import { useToast }       from "./context/ToastContext";
 import { Vazio }          from "./components/plataforma/ui";
 
 // Code splitting por rota: cada página vira um chunk próprio — o primeiro
@@ -76,6 +78,27 @@ function EscopoEmpresa({ empresa, carregando, children }) {
   return <div key={empresa.id}>{children}</div>;
 }
 
+// Leva para o banco o que ficou salvo só neste navegador (ver lib/plataforma/repo.js).
+function ImportadorDeRascunhos() {
+  const { session } = useAuth();
+  const { addToast } = useToast();
+  const usuario = session?.user?.id;
+  useEffect(() => {
+    if (!usuario) return;
+    importarRascunhos()
+      .then((n) => {
+        if (!n) return;
+        queryClient.invalidateQueries({ queryKey: ["ag"] });
+        addToast("O que estava salvo só neste navegador agora está no banco.");
+      })
+      .catch((e) => {
+        console.error("Importação dos rascunhos falhou:", e);
+        addToast("Não consegui levar os rascunhos para o banco. Eles continuam salvos neste navegador.", "error");
+      });
+  }, [usuario, addToast]);
+  return null;
+}
+
 // ─── AppLayout (só renderizado quando autenticado) ─────────────
 
 function AppLayout() {
@@ -118,6 +141,7 @@ function AppLayout() {
 
   return (
     <div className="flex min-h-screen bg-gray-950">
+      <ImportadorDeRascunhos />
       <Sidebar
         collapsed={isMobile ? false : collapsed}
         onToggle={handleToggle}
