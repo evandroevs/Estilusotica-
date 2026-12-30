@@ -14,6 +14,30 @@ import Quadro from "./Quadro";
 
 const HISTORICO_MAX = 200;
 
+// Rede de segurança: a mudança que ainda não chegou ao banco fica também neste
+// navegador. Se a aba fechar antes de o salvamento terminar, ela é recuperada
+// na próxima vez que o mapa abrir aqui.
+const chavePendente = (id) => `evs:pendente:mapa:${id}`;
+function lerPendente(mapa) {
+  try {
+    const p = JSON.parse(localStorage.getItem(chavePendente(mapa.id)) || "null");
+    if (!p?.linha?.doc) return null;
+    // Vale se o mapa salvo ainda é o mesmo de quando a mudança foi feita, ou se a mudança é mais nova que ele.
+    const maisNova = Date.parse(p.quando) > (Date.parse(mapa.updated_at || "") || 0);
+    return p.base === (mapa.updated_at ?? null) || maisNova ? p.linha : null;
+  } catch {
+    return null; // cópia ilegível: ignora
+  }
+}
+function guardarPendente(id, base, linha) {
+  try {
+    localStorage.setItem(chavePendente(id), JSON.stringify({ quando: new Date().toISOString(), base: base ?? null, linha }));
+  } catch { /* navegador sem espaço: segue sem a rede de segurança */ }
+}
+function soltarPendente(id) {
+  try { localStorage.removeItem(chavePendente(id)); } catch { /* nada a fazer */ }
+}
+
 function Carregado({ mapa, onMenu }) {
   const navigate = useNavigate();
   const { empresas, porId } = useEmpresas();
@@ -21,13 +45,19 @@ function Carregado({ mapa, onMenu }) {
   const remover = useRemoverMapa();
   const { addToast } = useToast();
 
-  const [doc, setDoc] = useState(() => normalizar(mapa.doc));
-  const [meta, setMeta] = useState({ titulo: mapa.titulo ?? "", workspace_id: mapa.workspace_id ?? null, favorito: !!mapa.favorito, visivel_cliente: !!mapa.visivel_cliente });
-  const [estado, setEstado] = useState("salvo"); // salvo | pendente | salvando | erro
+  const [recuperado] = useState(() => lerPendente(mapa)); // mudança que não chegou a ser salva da última vez
+  const inicial = recuperado ?? mapa;
+  const [doc, setDoc] = useState(() => normalizar(inicial.doc));
+  const [meta, setMeta] = useState({ titulo: inicial.titulo ?? "", workspace_id: inicial.workspace_id ?? null, favorito: !!inicial.favorito, visivel_cliente: !!inicial.visivel_cliente });
+  const [estado, setEstado] = useState(recuperado ? "pendente" : "salvo"); // salvo | pendente | salvando | erro
   const [pilhas, setPilhas] = useState({ desfazer: 0, refazer: 0 }); // tamanhos do histórico, para habilitar os botões
 
   const docRef = useRef(doc), metaRef = useRef(meta), hist = useRef({ passado: [], futuro: [] });
-  const relogio = useRef(null), pendente = useRef(false), apagado = useRef(false), gravarRef = useRef(null);
+  const relogio = useRef(null), pendente = useRef(!!recuperado), apagado = useRef(false), gravarRef = useRef(null);
+  const base = useRef(mapa.updated_at ?? null); // carimbo do mapa salvo sobre o qual as mudanças estão sendo feitas
+  const linhaAtual = useCallback(() => ({
+    id: mapa.id, ...metaRef.current, titulo: metaRef.current.titulo.trim() || "Sem título", doc: docRef.current, resumo: resumir(docRef.current),
+  }), [mapa.id]);
   const contar = useCallback(() => setPilhas({ desfazer: hist.current.passado.length, refazer: hist.current.futuro.length }), []);
 
   const empresa = meta.workspace_id ? porId[meta.workspace_id] : null;
@@ -39,29 +69,45 @@ function Carregado({ mapa, onMenu }) {
     pendente.current = false;
     setEstado("salvando");
     try {
-      await salvar.mutateAsync({ id: mapa.id, ...metaRef.current, titulo: metaRef.current.titulo.trim() || "Sem título", doc: docRef.current, resumo: resumir(docRef.current) });
+      const salvo = await salvar.mutateAsync(linhaAtual());
+      if (salvo?.updated_at) base.current = salvo.updated_at;
+      if (!pendente.current && !apagado.current) soltarPendente(mapa.id);
       setEstado(pendente.current ? "pendente" : "salvo");
     } catch {
       pendente.current = true;
       setEstado("erro");
       relogio.current = setTimeout(() => gravarRef.current?.(), 5000);
     }
-  }, [mapa.id, salvar]);
+  }, [mapa.id, salvar, linhaAtual]);
   useLayoutEffect(() => { gravarRef.current = gravar; }, [gravar]);
 
   const marcar = useCallback(() => {
     pendente.current = true;
+    guardarPendente(mapa.id, base.current, linhaAtual());
     setEstado((e) => (e === "salvando" ? e : "pendente"));
     clearTimeout(relogio.current);
     relogio.current = setTimeout(() => gravarRef.current?.(), 800);
-  }, []);
+  }, [mapa.id, linhaAtual]);
 
-  // Ao sair da página (ou fechar a aba), grava o que estiver pendente.
+  // Ao sair da página, fechar a aba ou trocar de aba, grava o que estiver pendente.
   useEffect(() => {
     const aoSair = () => { gravarRef.current?.(); };
+    const aoEsconder = () => { if (document.visibilityState === "hidden") gravarRef.current?.(); };
     window.addEventListener("beforeunload", aoSair);
-    return () => { window.removeEventListener("beforeunload", aoSair); gravarRef.current?.(); };
+    document.addEventListener("visibilitychange", aoEsconder);
+    return () => {
+      window.removeEventListener("beforeunload", aoSair);
+      document.removeEventListener("visibilitychange", aoEsconder);
+      gravarRef.current?.();
+    };
   }, []);
+
+  // Abriu com uma mudança recuperada (já nasce como pendente): salva e avisa.
+  useEffect(() => {
+    if (!recuperado) return;
+    relogio.current = setTimeout(() => gravarRef.current?.(), 800);
+    addToast("Recuperei a última mudança deste mapa, que ainda não tinha sido salva.");
+  }, [recuperado, addToast]);
 
   const aplicar = useCallback((novo, op = {}) => {
     const h = hist.current;
@@ -101,6 +147,7 @@ function Carregado({ mapa, onMenu }) {
     if (!window.confirm(`Apagar o mapa "${meta.titulo || "Sem título"}"? Isso não pode ser desfeito.`)) return;
     apagado.current = true;
     clearTimeout(relogio.current);
+    soltarPendente(mapa.id);
     remover.mutate(mapa.id);
     navigate("/mapas");
   }

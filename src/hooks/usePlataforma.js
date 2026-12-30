@@ -21,7 +21,7 @@ export function useEmpresaAtivaId() {
 }
 
 export function useEmpresas() {
-  const q = useQuery({ queryKey: ["ag", "empresas"], queryFn: listarEmpresas, staleTime: 60_000 });
+  const q = useQuery({ queryKey: ["ag", "empresas"], queryFn: listarEmpresas, staleTime: 60_000, refetchOnWindowFocus: true });
   const salva = useEmpresaAtivaId();
   return useMemo(() => {
     const empresas = q.data ?? [];
@@ -60,7 +60,8 @@ export function useGerenciarEmpresas() {
 /* ─── Coleções (tarefas, reuniões, mapas) ─────────────────────────── */
 
 function useColecao(tabela, opcoes) {
-  const q = useQuery({ queryKey: ["ag", tabela], queryFn: () => listar(tabela, opcoes) });
+  // Outro navegador pode ter mudado algo: ao voltar para a aba, a lista se atualiza.
+  const q = useQuery({ queryKey: ["ag", tabela], queryFn: () => listar(tabela, opcoes), staleTime: 20_000, refetchOnWindowFocus: true });
   return { ...q, linhas: q.data ?? [] };
 }
 

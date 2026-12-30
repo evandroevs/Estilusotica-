@@ -1,4 +1,4 @@
-import { useState, useEffect, lazy, Suspense } from "react";
+import { useState, useEffect, useCallback, lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Link, useLocation } from "react-router-dom";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Building2, Loader2 } from "lucide-react";
@@ -11,7 +11,7 @@ import { ToastProvider }  from "./context/ToastContext";
 import { ThemeProvider }  from "./context/ThemeContext";
 import { useIsMobile }    from "./hooks/useIsMobile";
 import { useEmpresas }    from "./hooks/usePlataforma";
-import { importarRascunhos } from "./lib/plataforma/empresas";
+import { importarRascunhos, temRascunhosNoNavegador } from "./lib/plataforma/rascunhos";
 import { useToast }       from "./context/ToastContext";
 import { Vazio }          from "./components/plataforma/ui";
 
@@ -78,24 +78,25 @@ function EscopoEmpresa({ empresa, carregando, children }) {
   return <div key={empresa.id}>{children}</div>;
 }
 
-// Leva para o banco o que ficou salvo só neste navegador (ver lib/plataforma/repo.js).
-function ImportadorDeRascunhos() {
+// Leva para a conta (ou para as tabelas) o que ficou salvo só neste navegador (ver lib/plataforma/rascunhos.js).
+function ImportadorDeRascunhos({ onFim }) {
   const { session } = useAuth();
   const { addToast } = useToast();
   const usuario = session?.user?.id;
   useEffect(() => {
-    if (!usuario) return;
+    if (!usuario) { onFim(); return; }
     importarRascunhos()
       .then((n) => {
         if (!n) return;
         queryClient.invalidateQueries({ queryKey: ["ag"] });
-        addToast("O que estava salvo só neste navegador agora está no banco.");
+        addToast("O que estava salvo só neste navegador agora está na sua conta.");
       })
       .catch((e) => {
         console.error("Importação dos rascunhos falhou:", e);
-        addToast("Não consegui levar os rascunhos para o banco. Eles continuam salvos neste navegador.", "error");
-      });
-  }, [usuario, addToast]);
+        addToast("Não consegui levar os rascunhos para a sua conta. Eles continuam salvos neste navegador.", "error");
+      })
+      .finally(onFim);
+  }, [usuario, addToast, onFim]);
   return null;
 }
 
@@ -112,6 +113,10 @@ function AppLayout() {
   // No mobile a sidebar vira drawer: sempre expandida por dentro, escondida
   // fora da tela até o usuário abrir pelo botão da TopBar.
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // Com rascunhos no navegador, as telas esperam eles subirem para a conta:
+  // sem isso abririam vazias (ou "mapa não encontrado") por alguns segundos.
+  const [subindo, setSubindo] = useState(temRascunhosNoNavegador);
+  const fimDaSubida = useCallback(() => setSubindo(false), []);
 
   // Com o drawer aberto, trava o scroll do body para não rolar por baixo.
   useEffect(() => {
@@ -141,7 +146,7 @@ function AppLayout() {
 
   return (
     <div className="flex min-h-screen bg-gray-950">
-      <ImportadorDeRascunhos />
+      <ImportadorDeRascunhos onFim={fimDaSubida} />
       <Sidebar
         collapsed={isMobile ? false : collapsed}
         onToggle={handleToggle}
@@ -167,6 +172,7 @@ function AppLayout() {
           className={telaCheia ? "flex-1 min-h-0" : "flex-1 px-4 md:px-8 pt-6 md:pt-8 pb-16"}
           style={telaCheia ? { height: "100vh" } : { marginTop: 52 }}
         >
+          {subindo ? <PageLoader /> : (
           <Suspense fallback={<PageLoader />}>
             <Routes>
               <Route path="/"               element={<VisaoGeral />} />
@@ -184,6 +190,7 @@ function AppLayout() {
               <Route path="*"              element={<NotFound />}     />
             </Routes>
           </Suspense>
+          )}
         </main>
       </div>
     </div>

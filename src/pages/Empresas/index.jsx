@@ -71,8 +71,8 @@ function FolhaEmpresa({ empresa, onFechar, onCriada }) {
             <textarea className="field" rows={3} value={e.observacoes} onChange={(ev) => m({ observacoes: ev.target.value })} placeholder="Contato, combinados, o que a agência cuida" />
           </label>
         )}
-        {nova && modo === "local" && (
-          <p className="t-sub">Por enquanto a empresa nova fica como rascunho neste navegador. Tarefas, agenda e mapas já funcionam; métricas e conexões entram quando o banco for atualizado.</p>
+        {nova && modo && modo !== "banco" && (
+          <p className="t-sub">Por enquanto a empresa nova entra como rascunho{modo === "local" ? " neste navegador" : ""}. Tarefas, agenda e mapas já funcionam; métricas e conexões entram quando o banco for atualizado.</p>
         )}
       </form>
     </Folha>
@@ -136,7 +136,7 @@ function Detalhe({ empresa, onEditar }) {
         <Marca empresa={empresa} tamanho={56} />
         <div className="flex-1 min-w-0">
           <h2 className="text-[22px] font-bold tracking-tight truncate">{empresa.nome}</h2>
-          <p className="t-sub">{empresa.segmento || "Sem segmento definido"}{local && " · rascunho neste navegador"}</p>
+          <p className="t-sub">{empresa.segmento || "Sem segmento definido"}{local && " · rascunho, ainda sem contas ligadas"}</p>
         </div>
         <button type="button" className="b b-soft" onClick={onEditar}><Pencil size={14} />Editar</button>
         {!local && <button type="button" className="b b-primary" onClick={() => ir("/painel")}>Abrir painel<ArrowUpRight size={15} /></button>}

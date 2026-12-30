@@ -23,16 +23,33 @@ Branch: `plataforma-agencia`.
   marca. As telas antigas herdam o tema pelas variáveis `--c-gray-*` / `--c-accent`.
   Classes das telas novas: `.surface`, `.b`, `.field`, `.seg`, `.sheet`, `.t-*`.
 
-## Dados: modo banco e modo rascunho
+## Dados: três modos
 
-`src/lib/plataforma/repo.js` escolhe sozinho:
+`src/lib/plataforma/repo.js` escolhe sozinho onde guardar tarefas, reuniões,
+mapas, perfis e empresas novas:
 
 - **banco**: as tabelas da migration `0014_plataforma_agencia.sql` existem.
-- **local**: elas ainda não existem. Tarefas, reuniões, mapas, perfis e empresas
-  novas ficam no `localStorage` do navegador (chaves `evs:*`). É temporário e sai
-  quando a 0014 estiver aplicada.
+  É o destino final, com RLS por empresa.
+- **conta**: as tabelas ainda não existem, mas há usuário logado. Cada item
+  vira uma linha da tabela `config` (que já existia), com a chave
+  `evs:<tabela>:<id>` e o item inteiro em `valor`. Fica salvo na conta e
+  aparece em qualquer navegador. Provisório: sai quando a 0014 for aplicada.
+- **local**: sem tabelas e sem login. Fica no `localStorage` (chaves `evs:*`).
 
-Métricas e conexões vêm sempre do banco.
+`src/lib/plataforma/rascunhos.js` leva os dados para o melhor lugar disponível
+a cada abertura: do navegador para a conta e, quando as tabelas existirem, do
+navegador e da conta para as tabelas. Por item vale a versão mais nova, e o
+navegador só é limpo depois de tudo gravado (fica uma cópia em
+`evs:copia-dos-rascunhos`).
+
+Uma empresa criada antes da 0014 é um "rascunho" (id `local-…`): tem tarefas,
+agenda e mapas, mas ainda não é um workspace, então não tem métricas nem
+conexões. A migração para as tabelas cria o workspace e troca os ids.
+
+O editor de mapa guarda no navegador a mudança que ainda não foi salva
+(`evs:pendente:mapa:<id>`) e a recupera se a aba fechar antes do salvamento.
+
+Métricas e conexões vêm sempre das tabelas próprias.
 
 ## Mapa mental
 
@@ -51,8 +68,10 @@ desenho à mão, comentários, IA) nem exportar imagem.
 ## Pendências
 
 1. **Aplicar a migration 0014 no Supabase.** Ela foi testada num Postgres local
-   (PGlite) com 51 verificações, incluindo as travas do papel `cliente`. Depois
-   de aplicar: conferir o modo banco de ponta a ponta e remover o modo local.
+   (PGlite) com 51 verificações, incluindo as travas do papel `cliente`. O
+   caminho "conta → tabelas" de `rascunhos.js` ainda não rodou contra um banco
+   de verdade: conferir de ponta a ponta ao aplicar, e depois remover os modos
+   conta e local.
 2. **Acesso do cliente.** O banco já prevê (papel `cliente`, tabela `convites`,
    `ver_convite`, `aceitar_convite`, cadastro por convite). Faltam a tela de gerar
    o link e a página de aceitar, e ligar o login obrigatório (`VITE_REQUIRE_AUTH=1`)
